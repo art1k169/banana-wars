@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BANANA WARS</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Bebas+Neue&display=swap');
+
+  :root {
+    --bg: #0a0a08;
+    --yellow: #f5c518;
+    --yellow-dim: #c49b10;
+    --green: #39ff14;
+    --red: #ff2244;
+    --white: #f0ede4;
+    --grey: #2a2a24;
+    --grey2: #1a1a14;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--white);
+    font-family: 'Space Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    position: relative;
+    cursor: default;
+  }
+
+  /* Grain overlay */
+  body::before {
+    content:'';
+    position:fixed; inset:0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 9999;
+    opacity: 0.3;
+  }
+
+  h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(3rem, 10vw, 6rem);
+    letter-spacing: 0.1em;
+    color: var(--yellow);
+    text-shadow: 0 0 40px rgba(245,197,24,0.4);
+    margin-bottom: 0.2em;
+    line-height: 1;
+  }
+
+  .sub {
+    font-size: 0.65rem;
+    letter-spacing: 0.3em;
+    color: var(--yellow-dim);
+    text-transform: uppercase;
+    margin-bottom: 2.5rem;
+  }
+
+  /* ──────── SCREENS ──────── */
+  .screen { display:none; flex-direction:column; align-items:center; gap:1.2rem; width:100%; max-width:420px; padding:1rem; }
+  .screen.active { display:flex; }
+
+  /* ──────── BUTTONS ──────── */
+  .btn {
+    width:100%;
+    padding: 0.85rem 1.5rem;
+    background: transparent;
+    border: 1px solid var(--yellow);
+    color: var(--yellow);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+    overflow: hidden;
+  }
+  .btn::before {
+    content:'';
+    position:absolute; inset:0;
+    background: var(--yellow);
+    transform: translateX(-101%);
+    transition: transform 0.15s;
+    z-index: 0;
+  }
+  .btn span { position:relative; z-index:1; }
+  .btn:hover::before { transform: translateX(0); }
+  .btn:hover { color: var(--bg); }
+  .btn:active { transform: scale(0.97); }
+  .btn.secondary { border-color: var(--grey); color: var(--white); }
+  .btn.secondary::before { background: var(--grey); }
+  .btn.secondary:hover { color: var(--white); }
+
+  /* ──────── INPUTS ──────── */
+  input {
+    width:100%;
+    padding: 0.85rem 1rem;
+    background: var(--grey2);
+    border: 1px solid var(--grey);
+    color: var(--white);
+    font-family: 'Space Mono', monospace;
+    font-size: 1rem;
+    letter-spacing: 0.15em;
+    text-align: center;
+    outline: none;
+    transition: border-color 0.2s;
+    text-transform: uppercase;
+  }
+  input:focus { border-color: var(--yellow); }
+  input::placeholder { color: #555; letter-spacing: 0.1em; }
+
+  /* ──────── LOBBY CODE ──────── */
+  .code-box {
+    background: var(--grey2);
+    border: 1px solid var(--grey);
+    padding: 1.5rem 2rem;
+    text-align: center;
+    width: 100%;
+  }
+  .code-label { font-size: 0.55rem; letter-spacing: 0.3em; color: #666; margin-bottom: 0.5rem; }
+  .code-value {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 3.5rem;
+    letter-spacing: 0.2em;
+    color: var(--yellow);
+    text-shadow: 0 0 20px rgba(245,197,24,0.3);
+  }
+  .waiting-dots::after {
+    content: '...';
+    animation: dots 1.5s steps(4, end) infinite;
+  }
+  @keyframes dots {
+    0%, 20%  { content: '.'; }
+    40%      { content: '..'; }
+    60%,100% { content: '...'; }
+  }
+
+  /* ──────── GAME SCREEN ──────── */
+  #game-screen {
+    max-width: 100%;
+    width: 100%;
+    padding: 0;
+    height: 100vh;
+    justify-content: space-between;
+  }
+
+  /* Scoreboard */
+  .scoreboard {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    padding: 1rem 1.5rem;
+    border-bottom: 1px solid var(--grey);
+    background: var(--grey2);
+  }
+  .player-score { display: flex; flex-direction: column; }
+  .player-score.right { align-items: flex-end; }
+  .p-name { font-size: 0.55rem; letter-spacing: 0.25em; color: #666; text-transform: uppercase; margin-bottom: 0.25rem; }
+  .p-count {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2.8rem;
+    line-height: 1;
+    transition: transform 0.1s, color 0.1s;
+  }
+  .p-count.bump { transform: scale(1.15); color: var(--green); }
+  .p-count.me { color: var(--yellow); }
+  .p-count.them { color: var(--white); }
+  .vs-badge {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.2rem;
+    color: #444;
+    letter-spacing: 0.1em;
+  }
+
+  /* Timer bar */
+  .timer-wrap {
+    width: 100%;
+    height: 3px;
+    background: var(--grey);
+    position: relative;
+  }
+  .timer-bar {
+    height: 100%;
+    background: var(--yellow);
+    width: 100%;
+    transition: width 1s linear, background 0.5s;
+    transform-origin: left;
+  }
+  .timer-bar.low { background: var(--red); }
+
+  /* Banana zone */
+  .banana-zone {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.5rem;
+    position: relative;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+  .banana-zone:active .banana-main { transform: scale(0.88) rotate(-5deg); }
+
+  .banana-main {
+    font-size: clamp(5rem, 20vw, 9rem);
+    transition: transform 0.08s cubic-bezier(0.34,1.56,0.64,1);
+    filter: drop-shadow(0 0 30px rgba(245,197,24,0.2));
+    line-height: 1;
+    position: relative;
+  }
+  .banana-main.clicked {
+    animation: bananaBounce 0.15s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  @keyframes bananaBounce {
+    0%   { transform: scale(1) rotate(0deg); }
+    40%  { transform: scale(0.82) rotate(-8deg); }
+    100% { transform: scale(1) rotate(0deg); }
+  }
+
+  .click-hint {
+    font-size: 0.6rem;
+    letter-spacing: 0.3em;
+    color: #444;
+    text-transform: uppercase;
+    pointer-events: none;
+  }
+
+  /* Floating +1 */
+  .float-score {
+    position: fixed;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.8rem;
+    color: var(--yellow);
+    pointer-events: none;
+    z-index: 100;
+    animation: floatUp 0.7s ease-out forwards;
+  }
+  @keyframes floatUp {
+    0%   { opacity:1; transform: translateY(0) scale(1); }
+    100% { opacity:0; transform: translateY(-80px) scale(0.7); }
+  }
+
+  /* Ripple */
+  .ripple {
+    position: fixed;
+    border-radius: 50%;
+    border: 2px solid rgba(245,197,24,0.6);
+    width: 10px; height: 10px;
+    transform: translate(-50%,-50%) scale(0);
+    animation: rippleAnim 0.5s ease-out forwards;
+    pointer-events: none;
+    z-index: 99;
+  }
+  @keyframes rippleAnim {
+    to { transform: translate(-50%,-50%) scale(14); opacity:0; }
+  }
+
+  /* Power-ups */
+  .powerup-bar {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-top: 1px solid var(--grey);
+    background: var(--grey2);
+  }
+  .powerup-btn {
+    background: var(--grey);
+    border: 1px solid #333;
+    color: var(--white);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.1em;
+    padding: 0.5rem 0.8rem;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.2rem;
+    flex: 1;
+    max-width: 110px;
+  }
+  .powerup-btn .pu-icon { font-size: 1.2rem; }
+  .powerup-btn .pu-name { font-size: 0.5rem; text-transform: uppercase; letter-spacing: 0.15em; color: #888; }
+  .powerup-btn .pu-cost { font-size: 0.55rem; color: var(--yellow); }
+  .powerup-btn:hover:not(:disabled) { border-color: var(--yellow); background: #222; }
+  .powerup-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .powerup-btn.active-buff { border-color: var(--green); animation: glowPulse 0.8s ease-in-out infinite alternate; }
+  @keyframes glowPulse { from { box-shadow: none; } to { box-shadow: 0 0 12px rgba(57,255,20,0.4); } }
+
+  /* Status msg */
+  .status-msg {
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    color: #555;
+    height: 1em;
+  }
+  .status-msg.active-msg { color: var(--green); }
+
+  /* Game over overlay */
+  #gameover-screen {
+    position: fixed; inset:0;
+    background: rgba(10,10,8,0.96);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.5rem;
+    z-index: 200;
+    padding: 2rem;
+  }
+  #gameover-screen.show { display:flex; animation: fadeInUp 0.4s ease-out; }
+  @keyframes fadeInUp { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
+
+  .result-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(3.5rem, 12vw, 6rem);
+    line-height: 1;
+  }
+  .result-title.win { color: var(--yellow); text-shadow: 0 0 60px rgba(245,197,24,0.5); }
+  .result-title.lose { color: var(--red); text-shadow: 0 0 60px rgba(255,34,68,0.4); }
+  .result-title.draw { color: var(--white); }
+
+  .result-scores {
+    display: flex;
+    gap: 2.5rem;
+    align-items: center;
+  }
+  .rs { text-align: center; }
+  .rs-num { font-family:'Bebas Neue',sans-serif; font-size: 3rem; color: var(--yellow); }
+  .rs-label { font-size: 0.55rem; letter-spacing:0.2em; color:#666; }
+  .rs-vs { font-family:'Bebas Neue',sans-serif; font-size:1.5rem; color:#333; }
+
+  .result-actions { width:100%; max-width:300px; display:flex; flex-direction:column; gap:0.75rem; }
+
+  /* Countdown flash */
+  .countdown-flash {
+    position:fixed; inset:0;
+    display:flex; align-items:center; justify-content:center;
+    background:rgba(10,10,8,0.8);
+    z-index:150;
+    pointer-events:none;
+    animation: flashFade 0.7s ease-out forwards;
+  }
+  .countdown-flash span {
+    font-family:'Bebas Neue',sans-serif;
+    font-size: clamp(6rem, 25vw, 14rem);
+    color:var(--yellow);
+    text-shadow: 0 0 80px rgba(245,197,24,0.6);
+    animation: countScale 0.6s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  @keyframes flashFade { 0%{opacity:1} 70%{opacity:1} 100%{opacity:0} }
+  @keyframes countScale { from{transform:scale(3)} to{transform:scale(1)} }
+
+  /* Freeze effect */
+  body.frozen .banana-zone {
+    pointer-events: none;
+    filter: hue-rotate(180deg) brightness(0.7);
+  }
+  body.frozen .banana-main { animation: shake 0.4s ease-in-out; }
+  @keyframes shake {
+    0%,100%{transform:translateX(0)} 25%{transform:translateX(-8px)} 75%{transform:translateX(8px)}
+  }
+
+  /* Double points flash */
+  body.double .banana-zone { filter: drop-shadow(0 0 20px rgba(57,255,20,0.4)); }
+  body.double .banana-main::after {
+    content:'×2';
+    position:absolute; top:-0.3em; right:-0.5em;
+    font-family:'Bebas Neue',sans-serif;
+    font-size:1.2rem;
+    color:var(--green);
+  }
+
+  /* Connection indicator */
+  .conn-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 6px var(--green);
+    animation: connPulse 2s ease-in-out infinite;
+    display: inline-block;
+    margin-right: 0.4rem;
+  }
+  @keyframes connPulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  .error-msg { color: var(--red); font-size:0.7rem; letter-spacing:0.1em; text-align:center; }
+
+  /* Divider */
+  .divider { width:100%; border:none; border-top:1px solid var(--grey); margin: 0.5rem 0; }
+</style>
+</head>
+<body>
+
+<!-- MENU -->
+<div id="menu-screen" class="screen active">
+  <h1>🍌 BANANA<br>WARS</h1>
+  <p class="sub">2-player click battle</p>
+  <button class="btn" onclick="showCreate()"><span>🏠 Создать лобби</span></button>
+  <button class="btn secondary" onclick="showJoin()"><span>🔗 Войти по коду</span></button>
+</div>
+
+<!-- CREATE LOBBY -->
+<div id="create-screen" class="screen">
+  <h1>🍌</h1>
+  <p class="sub">Твой код лобби</p>
+  <div class="code-box">
+    <div class="code-label">ПОДЕЛИСЬ С ДРУГОМ</div>
+    <div class="code-value" id="lobby-code">——</div>
+  </div>
+  <p class="status-msg" id="create-status">
+    <span class="conn-dot"></span><span class="waiting-dots">Ждём второго игрока</span>
+  </p>
+  <hr class="divider">
+  <div style="font-size:0.6rem;color:#555;letter-spacing:0.1em;text-align:center;line-height:1.8">
+    Пока ждёшь — кликай банан 🍌<br>Набери больше кликов за <strong style="color:var(--yellow)">30 секунд</strong>
+  </div>
+  <hr class="divider">
+  <button class="btn secondary" onclick="backToMenu()"><span>← Назад</span></button>
+</div>
+
+<!-- JOIN LOBBY -->
+<div id="join-screen" class="screen">
+  <h1>🍌</h1>
+  <p class="sub">Введи код лобби</p>
+  <input type="text" id="code-input" placeholder="ABCD" maxlength="4" oninput="this.value=this.value.toUpperCase()">
+  <button class="btn" onclick="joinLobby()"><span>🔗 Войти</span></button>
+  <p class="error-msg" id="join-error"></p>
+  <button class="btn secondary" onclick="backToMenu()"><span>← Назад</span></button>
+</div>
+
+<!-- GAME -->
+<div id="game-screen" class="screen">
+  <div class="scoreboard">
+    <div class="player-score">
+      <div class="p-name" id="p1-label">ТЫ</div>
+      <div class="p-count me" id="p1-score">0</div>
+    </div>
+    <div class="vs-badge">VS</div>
+    <div class="player-score right">
+      <div class="p-name" id="p2-label">ОППОНЕНТ</div>
+      <div class="p-count them" id="p2-score">0</div>
+    </div>
+  </div>
+
+  <div class="timer-wrap">
+    <div class="timer-bar" id="timer-bar"></div>
+  </div>
+
+  <div class="banana-zone" id="banana-zone" onclick="handleClick(event)">
+    <div class="banana-main" id="banana-emoji">🍌</div>
+    <div class="click-hint" id="click-hint">ТАП ДЛЯ КЛИКА</div>
+    <div class="status-msg" id="buff-status"></div>
+  </div>
+
+  <div class="powerup-bar">
+    <button class="powerup-btn" id="pu-double" onclick="activatePowerup('double')" disabled>
+      <span class="pu-icon">⚡</span>
+      <span class="pu-name">×2 Клики</span>
+      <span class="pu-cost" id="pu-double-cost">30🍌</span>
+    </button>
+    <button class="powerup-btn" id="pu-freeze" onclick="activatePowerup('freeze')" disabled>
+      <span class="pu-icon">❄️</span>
+      <span class="pu-name">Заморозка</span>
+      <span class="pu-cost" id="pu-freeze-cost">50🍌</span>
+    </button>
+    <button class="powerup-btn" id="pu-burst" onclick="activatePowerup('burst')" disabled>
+      <span class="pu-icon">💥</span>
+      <span class="pu-name">Взрыв +10</span>
+      <span class="pu-cost" id="pu-burst-cost">25🍌</span>
+    </button>
+  </div>
+</div>
+
+<!-- GAME OVER -->
+<div id="gameover-screen">
+  <div class="result-title" id="result-title">—</div>
+  <div class="result-scores">
+    <div class="rs">
+      <div class="rs-num" id="result-my-score">0</div>
+      <div class="rs-label">ТВОИ</div>
+    </div>
+    <div class="rs-vs">VS</div>
+    <div class="rs">
+      <div class="rs-num" id="result-their-score">0</div>
+      <div class="rs-label">ИХ</div>
+    </div>
+  </div>
+  <div class="result-actions">
+    <button class="btn" onclick="playAgain()"><span>🔄 Ещё раз</span></button>
+    <button class="btn secondary" onclick="backToMenu()"><span>🏠 В меню</span></button>
+  </div>
+</div>
+
+<!-- Firebase -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, set, get, onValue, update, remove, off } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+// ── Firebase config (free public demo DB — replace with your own for prod) ──
+const firebaseConfig = {
+  apiKey: "AIzaSyDemo_BananaWarsPublicKey",
+  authDomain: "banana-wars-demo.firebaseapp.com",
+  databaseURL: "https://banana-clicker-wars-default-rtdb.firebaseio.com",
+  projectId: "banana-clicker-wars",
+};
+
+// We'll use a simulated peer-to-peer via localStorage for single-device testing
+// and Firebase when available. Let's try Firebase first, fallback to localStorage.
+
+let db = null;
+try {
+  const app = initializeApp(firebaseConfig);
+  db = getDatabase(app);
+} catch(e) { db = null; }
+
+// ── State ──
+let myRole = null; // 'host' | 'guest'
+let lobbyCode = null;
+let myScore = 0;
+let theirScore = 0;
+let gameActive = false;
+let timeLeft = 30;
+let timerInterval = null;
+let myMultiplier = 1;
+let doubleTimeout = null;
+let isFrozen = false;
+let dbRefs = [];
+
+// ── Powerup costs ──
+const PU_COSTS = { double: 30, freeze: 50, burst: 25 };
+
+// ── Screens ──
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+window.showCreate = function() {
+  lobbyCode = generateCode();
+  document.getElementById('lobby-code').textContent = lobbyCode;
+  myRole = 'host';
+  showScreen('create-screen');
+  initLobby();
+};
+
+window.showJoin = function() {
+  document.getElementById('join-error').textContent = '';
+  document.getElementById('code-input').value = '';
+  showScreen('join-screen');
+};
+
+window.backToMenu = function() {
+  cleanupListeners();
+  gameActive = false;
+  clearInterval(timerInterval);
+  document.getElementById('gameover-screen').classList.remove('show');
+  document.body.className = '';
+  showScreen('menu-screen');
+};
+
+window.joinLobby = async function() {
+  const code = document.getElementById('code-input').value.trim().toUpperCase();
+  if (code.length !== 4) {
+    document.getElementById('join-error').textContent = 'Введи 4-значный код';
+    return;
+  }
+  myRole = 'guest';
+  lobbyCode = code;
+  document.getElementById('join-error').textContent = '';
+
+  const ok = await checkAndJoin(code);
+  if (!ok) {
+    document.getElementById('join-error').textContent = 'Лобби не найдено или уже занято';
+  }
+};
+
+// ── Code gen ──
+function generateCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return Array.from({length:4}, () => chars[Math.floor(Math.random()*chars.length)]).join('');
+}
+
+// ── Storage adapter (localStorage fallback) ──
+const store = {
+  _data: {},
+  listeners: {},
+  set(key, val) {
+    if (db) {
+      return set(ref(db, key), val);
+    }
+    store._data[key] = val;
+    localStorage.setItem('bw_' + key, JSON.stringify(val));
+    if (store.listeners[key]) store.listeners[key].forEach(fn => fn(val));
+    return Promise.resolve();
+  },
+  get(key) {
+    if (db) {
+      return get(ref(db, key)).then(snap => snap.exists() ? snap.val() : null);
+    }
+    const raw = localStorage.getItem('bw_' + key);
+    return Promise.resolve(raw ? JSON.parse(raw) : null);
+  },
+  update(key, val) {
+    if (db) {
+      return update(ref(db, key), val);
+    }
+    const cur = store._data[key] || {};
+    Object.assign(cur, val);
+    return store.set(key, cur);
+  },
+  onValue(key, fn) {
+    if (db) {
+      const r = ref(db, key);
+      onValue(r, snap => fn(snap.exists() ? snap.val() : null));
+      dbRefs.push({r, fn: null}); // track
+      return;
+    }
+    if (!store.listeners[key]) store.listeners[key] = [];
+    store.listeners[key].push(fn);
+    // poll localStorage as cross-tab sync
+    const poll = setInterval(() => {
+      const raw = localStorage.getItem('bw_' + key);
+      fn(raw ? JSON.parse(raw) : null);
+    }, 300);
+    dbRefs.push({poll});
+  },
+  remove(key) {
+    if (db) return remove(ref(db, key));
+    localStorage.removeItem('bw_' + key);
+    return Promise.resolve();
+  }
+};
+
+function cleanupListeners() {
+  dbRefs.forEach(r => {
+    if (r.poll) clearInterval(r.poll);
+    if (r.r && db) off(r.r);
+  });
+  dbRefs = [];
+  if (lobbyCode) {
+    if (!db) localStorage.removeItem('bw_lobby_' + lobbyCode);
+  }
+}
+
+// ── Lobby init (host) ──
+async function initLobby() {
+  const key = 'lobby_' + lobbyCode;
+  await store.set(key, {
+    host_score: 0,
+    guest_score: 0,
+    guest_joined: false,
+    started: false,
+    host_powerup: null,
+    guest_powerup: null,
+    timestamp: Date.now()
+  });
+
+  // Listen for guest joining
+  store.onValue(key, (data) => {
+    if (!data) return;
+    if (data.guest_joined && !data.started) {
+      store.update(key, { started: true });
+      startCountdown();
+    }
+    if (data.started && gameActive) {
+      const theirKey = myRole === 'host' ? 'guest_score' : 'host_score';
+      const newTheir = data[theirKey] || 0;
+      if (newTheir !== theirScore) {
+        theirScore = newTheir;
+        updateScoreUI(false);
+      }
+      handleIncomingPowerup(data);
+    }
+  });
+}
+
+// ── Join lobby (guest) ──
+async function checkAndJoin(code) {
+  const key = 'lobby_' + code;
+  const data = await store.get(key);
+  if (!data || data.guest_joined) return false;
+
+  await store.update(key, { guest_joined: true });
+  showScreen('create-screen');
+  document.getElementById('lobby-code').textContent = code;
+  document.getElementById('create-status').innerHTML = '<span class="conn-dot"></span>Подключился! Запускаем...';
+
+  store.onValue(key, (d) => {
+    if (!d) return;
+    if (d.started && !gameActive) {
+      startCountdown();
+    }
+    if (d.started && gameActive) {
+      const theirKey = myRole === 'host' ? 'guest_score' : 'host_score';
+      const newTheir = d[theirKey] || 0;
+      if (newTheir !== theirScore) {
+        theirScore = newTheir;
+        updateScoreUI(false);
+      }
+      handleIncomingPowerup(d);
+    }
+  });
+  return true;
+}
+
+// ── Countdown ──
+function startCountdown() {
+  let count = 3;
+  showCountdown(count);
+  const iv = setInterval(() => {
+    count--;
+    if (count > 0) showCountdown(count);
+    else if (count === 0) {
+      showCountdown('GO!');
+      clearInterval(iv);
+      setTimeout(startGame, 700);
+    }
+  }, 1000);
+}
+
+function showCountdown(text) {
+  const el = document.createElement('div');
+  el.className = 'countdown-flash';
+  el.innerHTML = `<span>${text}</span>`;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 700);
+}
+
+// ── Game start ──
+function startGame() {
+  myScore = 0; theirScore = 0;
+  myMultiplier = 1;
+  isFrozen = false;
+  document.body.className = '';
+  gameActive = true;
+  timeLeft = 30;
+
+  showScreen('game-screen');
+  updateScoreUI(true);
+  updatePowerupBtns();
+
+  document.getElementById('timer-bar').style.width = '100%';
+  document.getElementById('timer-bar').classList.remove('low');
+
+  timerInterval = setInterval(() => {
+    timeLeft--;
+    const pct = (timeLeft / 30) * 100;
+    document.getElementById('timer-bar').style.width = pct + '%';
+    if (timeLeft <= 8) document.getElementById('timer-bar').classList.add('low');
+    if (timeLeft <= 0) {
+      clearInterval(timerInterval);
+      endGame();
+    }
+  }, 1000);
+}
+
+// ── Click handler ──
+window.handleClick = function(e) {
+  if (!gameActive || isFrozen) return;
+
+  // Ripple
+  const rip = document.createElement('div');
+  rip.className = 'ripple';
+  rip.style.left = e.clientX + 'px';
+  rip.style.top = e.clientY + 'px';
+  document.body.appendChild(rip);
+  setTimeout(() => rip.remove(), 500);
+
+  // Float score
+  const pts = myMultiplier;
+  const fl = document.createElement('div');
+  fl.className = 'float-score';
+  fl.textContent = '+' + pts;
+  fl.style.left = (e.clientX - 15) + 'px';
+  fl.style.top = (e.clientY - 20) + 'px';
+  document.body.appendChild(fl);
+  setTimeout(() => fl.remove(), 700);
+
+  // Banana bounce
+  const banana = document.getElementById('banana-emoji');
+  banana.classList.remove('clicked');
+  void banana.offsetWidth;
+  banana.classList.add('clicked');
+
+  myScore += pts;
+  updateScoreUI(true);
+  updatePowerupBtns();
+
+  // Push to DB
+  const key = 'lobby_' + lobbyCode;
+  const scoreKey = myRole === 'host' ? 'host_score' : 'guest_score';
+  store.update(key, { [scoreKey]: myScore });
+};
+
+function updateScoreUI(isMine) {
+  const myEl = document.getElementById('p1-score');
+  const theirEl = document.getElementById('p2-score');
+  myEl.textContent = myScore;
+  theirEl.textContent = theirScore;
+
+  if (isMine) {
+    myEl.classList.add('bump');
+    setTimeout(() => myEl.classList.remove('bump'), 150);
+  } else {
+    theirEl.classList.add('bump');
+    setTimeout(() => theirEl.classList.remove('bump'), 150);
+  }
+}
+
+function updatePowerupBtns() {
+  document.getElementById('pu-double').disabled = myScore < PU_COSTS.double;
+  document.getElementById('pu-freeze').disabled = myScore < PU_COSTS.freeze;
+  document.getElementById('pu-burst').disabled = myScore < PU_COSTS.burst;
+}
+
+// ── Powerups ──
+window.activatePowerup = function(type) {
+  if (!gameActive) return;
+  const cost = PU_COSTS[type];
+  if (myScore < cost) return;
+
+  myScore -= cost;
+  updateScoreUI(true);
+  updatePowerupBtns();
+
+  // Push to DB
+  const key = 'lobby_' + lobbyCode;
+  const scoreKey = myRole === 'host' ? 'host_score' : 'guest_score';
+  store.update(key, {
+    [scoreKey]: myScore,
+    [`${myRole}_powerup`]: { type, ts: Date.now() }
+  });
+
+  // Apply self-effects
+  if (type === 'double') {
+    applyDouble();
+  } else if (type === 'burst') {
+    myScore += 10;
+    updateScoreUI(true);
+    updatePowerupBtns();
+    store.update(key, { [scoreKey]: myScore });
+    showBuffStatus('💥 ВЗРЫВ! +10');
+  }
+};
+
+function applyDouble() {
+  if (doubleTimeout) clearTimeout(doubleTimeout);
+  myMultiplier = 2;
+  document.body.classList.add('double');
+  document.getElementById('pu-double').classList.add('active-buff');
+  showBuffStatus('⚡ ДВОЙНЫЕ КЛИКИ! 5с');
+  doubleTimeout = setTimeout(() => {
+    myMultiplier = 1;
+    document.body.classList.remove('double');
+    document.getElementById('pu-double').classList.remove('active-buff');
+    showBuffStatus('');
+  }, 5000);
+}
+
+function applyFreezeOnSelf() {
+  if (isFrozen) return;
+  isFrozen = true;
+  document.body.classList.add('frozen');
+  showBuffStatus('❄️ ЗАМОРОЖЕН! 3с');
+  setTimeout(() => {
+    isFrozen = false;
+    document.body.classList.remove('frozen');
+    showBuffStatus('');
+  }, 3000);
+}
+
+function showBuffStatus(msg) {
+  const el = document.getElementById('buff-status');
+  el.textContent = msg;
+  el.className = 'status-msg' + (msg ? ' active-msg' : '');
+}
+
+let lastPowerupTs = { host: 0, guest: 0 };
+
+function handleIncomingPowerup(data) {
+  const theirRole = myRole === 'host' ? 'guest' : 'host';
+  const pu = data[`${theirRole}_powerup`];
+  if (!pu) return;
+  if (pu.ts <= lastPowerupTs[theirRole]) return;
+  lastPowerupTs[theirRole] = pu.ts;
+
+  if (pu.type === 'freeze') {
+    // They used freeze — it affects ME
+    applyFreezeOnSelf();
+  }
+}
+
+// ── Game over ──
+function endGame() {
+  gameActive = false;
+  document.body.className = '';
+
+  const go = document.getElementById('gameover-screen');
+  const title = document.getElementById('result-title');
+  document.getElementById('result-my-score').textContent = myScore;
+  document.getElementById('result-their-score').textContent = theirScore;
+
+  if (myScore > theirScore) {
+    title.textContent = 'ПОБЕДА!';
+    title.className = 'result-title win';
+  } else if (myScore < theirScore) {
+    title.textContent = 'ПОРАЖЕНИЕ';
+    title.className = 'result-title lose';
+  } else {
+    title.textContent = 'НИЧЬЯ!';
+    title.className = 'result-title draw';
+  }
+  go.classList.add('show');
+
+  // Cleanup lobby
+  setTimeout(() => {
+    store.remove('lobby_' + lobbyCode);
+  }, 10000);
+}
+
+window.playAgain = function() {
+  document.getElementById('gameover-screen').classList.remove('show');
+  cleanupListeners();
+  if (myRole === 'host') {
+    window.showCreate();
+  } else {
+    backToMenu();
+  }
+};
+</script>
+</body>
+</html>
